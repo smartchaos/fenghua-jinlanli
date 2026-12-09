@@ -88,7 +88,7 @@ def check_nick_room(members):
     bad = []
     for row in members:
         rk = row["房号"]
-        if not rk:
+        if not rk or "用户确认归为" in row["备注"]:
             continue
         found = rooms_in(row["昵称"])
         if found and rk not in found:
