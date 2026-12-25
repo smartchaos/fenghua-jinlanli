@@ -20,11 +20,12 @@ const close = (actual, expected, label) => {
 
 assert.equal(data.buildings.length, 12, '12 buildings are required');
 assert.equal(data.meta.totalHouseholds, 478, 'total households must be 478');
-for (const id of [11, 12]) {
-  assert.equal(b[id].floors, 7, `${id}# must have 7 floors`);
-  assert.equal(b[id].total, 26, `${id}# must have 26 households`);
-  assert.equal(b[id].residentFrom, 1, `${id}# residences start at 1F`);
-}
+assert.equal(b[11].floors, 6, '11# must have 6 floors');
+assert.equal(b[11].total, 24, '11# must have 24 households');
+assert.equal(b[11].residentFrom, 1, '11# residences start at 1F');
+assert.equal(b[12].floors, 7, '12# must have 7 floors');
+assert.equal(b[12].total, 28, '12# must have 28 households');
+assert.equal(b[12].residentFrom, 1, '12# residences start at 1F');
 
 assert.equal(b[1].z, 85, '1# must be on land, not on 朱家坝路');
 assert.equal(b[2].z, 85, '2# must be on land, not on 朱家坝路');
@@ -79,10 +80,9 @@ assert.ok(southEdge - northEdge <= 195,
 close(b[3], centroid([1, 2, 4, 5]), '3# must be at the center of 1#/2#/4#/5#');
 close(b[8], centroid([6, 7, 9, 10]), '8# must be at the center of 6#/7#/9#/10#');
 
-for (const id of [11, 12]) {
+for (const [id, maxF] of [[11, 6], [12, 7]]) {
   const rows = data.rooms.filter(r => r.b === id);
-  assert.equal(rows.filter(r => r.f === 1).length, 2, `${id}# 1F must have 2 households`);
-  for (let f = 2; f <= 7; f++) {
+  for (let f = 1; f <= maxF; f++) {
     assert.equal(rows.filter(r => r.f === f).length, 4, `${id}# ${f}F must have 4 households`);
   }
 }

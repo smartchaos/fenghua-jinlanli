@@ -11,8 +11,8 @@ RAW = ROOT / "data" / "raw"
 DATA = ROOT / "data"
 
 TOTAL_HOUSEHOLDS = 478
-SNAPSHOT_DATE = "2026-12-09"   # 数据口径日期
-SNAPSHOT_GROUP_SIZE = 360      # 群快照人数；快照后补录成员在此之上累加
+SNAPSHOT_DATE = "2026-12-25"   # 数据口径日期
+SNAPSHOT_GROUP_SIZE = 499      # 群快照人数；快照后补录成员在此之上累加
 MANUAL_FILE = RAW / "manual-members.csv"
 OVERRIDES_FILE = RAW / "member-overrides.json"
 
@@ -43,8 +43,8 @@ PREFIX_RULES = [tuple(r) for r in OVER.get("prefixRules", [])]
 # 已确认退群的成员：快照里仍含他们，解析时按「昵称+房号」剔除。
 DEPARTED = {(d.get("nick", ""), d.get("room", "")) for d in OVER.get("departed", [])}
 
-# 规划口径：8 幢 16F + 1 幢 13F + 1 幢 11F + 2 幢洋房（7F/6F）
-# 小高层 1F 架空，住宅从 2F 起，两梯三户；洋房一梯两户、每幢两单元、1F 起住。
+# 规划口径：8 幢 16F + 1 幢 13F + 1 幢 11F + 2 幢洋房（12# 7F×28 户、11# 6F×24 户）
+# 小高层 1F 架空，住宅从 2F 起，两梯三户；洋房每幢两单元、每层两户/单元（4 户/层），1F 起住。
 BUILDINGS: OrderedDict[int, dict] = OrderedDict([
     (1,  {"name": "1#",  "type": "高层", "floors": 16, "resident_from": 2, "units": 3, "total": 45}),
     (2,  {"name": "2#",  "type": "高层", "floors": 16, "resident_from": 2, "units": 3, "total": 45}),
@@ -56,8 +56,8 @@ BUILDINGS: OrderedDict[int, dict] = OrderedDict([
     (8,  {"name": "8#",  "type": "高层", "floors": 16, "resident_from": 2, "units": 3, "total": 45}),
     (9,  {"name": "9#",  "type": "高层", "floors": 11, "resident_from": 2, "units": 3, "total": 30}),
     (10, {"name": "10#", "type": "高层", "floors": 13, "resident_from": 2, "units": 3, "total": 36}),
-    (11, {"name": "11#", "type": "洋房", "floors": 7,  "resident_from": 1, "units": 4, "total": 26, "stacks": 2}),
-    (12, {"name": "12#", "type": "洋房", "floors": 7,  "resident_from": 1, "units": 4, "total": 26, "stacks": 2}),
+    (11, {"name": "11#", "type": "洋房", "floors": 6,  "resident_from": 1, "units": 4, "total": 24, "stacks": 2}),
+    (12, {"name": "12#", "type": "洋房", "floors": 7,  "resident_from": 1, "units": 4, "total": 28, "stacks": 2}),
 ])
 
 # 示意图坐标（米），依据官方楼栋分布图相对位置重排，非实测总平。
@@ -201,10 +201,17 @@ def build_members(seq):
         rs = parse_rooms(t)
         if rs:
             nxt = seq[i + 1] if i + 1 < len(seq) else ""
-            # 群昵称含空格的成员在成员列表里被拆成「房号 + 后半段」两个 token，实为同一人
+            # 群昵称含空格的成员在成员列表里被拆成「房号 + 后半段」多个 token，实为同一人
             if nxt and not parse_rooms(nxt):
-                tail_rooms = parse_rooms(GROUP_NICK.get(nxt, ""))
-                if (tail_rooms and tail_rooms[0] == rs[0]) or nxt in JOIN_NAME_TOKENS:
+                g = GROUP_NICK.get(nxt, "")
+                tail_rooms = parse_rooms(g)
+                parts = g.split()
+                if (tail_rooms and tail_rooms[0] == rs[0] and len(parts) >= 2
+                        and parts[0] == t and seq[i + 1:i + len(parts)] == parts[1:]):
+                    members.append({"nick": " ".join(seq[i:i + len(parts)]), "rooms": rs, "note": "合并空格昵称"})
+                    i += len(parts)
+                    continue
+                if nxt in JOIN_NAME_TOKENS and (not tail_rooms or tail_rooms[0] == rs[0]):
                     members.append({"nick": t + " " + nxt, "rooms": rs, "note": "合并空格昵称"})
                     i += 2
                     continue
@@ -219,6 +226,17 @@ def build_members(seq):
             members.append({"nick": t + " " + nxt, "rooms": [nxt_room], "note": "合并空格昵称"})
             i += 2
             continue
+        # 「名字 + 非标房号」整段在 groupNick 中给出，且后半段在 userConfirmed 中钉死房号时整段合并
+        g = GROUP_NICK.get(t, "")
+        parts = g.split()
+        if (len(parts) >= 2 and parts[0] == t and seq[i:i + len(parts)] == parts):
+            nick_full = " ".join(seq[i:i + len(parts)])
+            gr = parse_rooms(nick_full) or USER_CONFIRMED.get(nick_full)
+            if gr:
+                members.append({"nick": nick_full, "rooms": parse_rooms(gr) if isinstance(gr, str) else gr,
+                                "note": "合并空格昵称"})
+                i += len(parts)
+                continue
         if t not in NO_MERGE:
             if nxt_room:
                 members.append({"nick": t + " " + nxt, "rooms": [nxt_room], "note": "合并空格昵称"})
@@ -284,10 +302,7 @@ def build_rooms():
             for u in range(1, spec.get("stacks", 1) + 1):
                 for fl in range(1, spec["floors"] + 1):
                     for no in (1, 2):
-                        # 洋房 1F 只有一单元的两户，2F-7F 每单元两户
-                        # 12# 的 1F 两户属 2 单元：西侧 col 2/3 即 2 单元列位，群昵称 12-2-102 佐证
-                        if fl == 1 and u != (2 if b == 12 else 1):
-                            continue
+                        # 洋房 1F 起每单元两户（u1→col 0/1，u2→col 2/3）
                         col = (u - 1) * 2 + no - 1
                         rooms.append({"key": f"{b}-{u}-{fl}{no:02d}", "b": b, "u": u,
                                       "f": fl, "no": no, "col": col})
@@ -479,7 +494,7 @@ def main():
     # 不能直接当成员数（capturedExtra 即该假象）；按房号归并的户数不受影响。
     identified = group_size - unresolved
     stats = {
-        "groupName": "风华锦澜里业主群",
+        "groupName": "风华锦澜里生活闲聊群",
         "groupSize": group_size,
         "captured": len(members),
         "identifiedMembers": identified,
