@@ -671,7 +671,7 @@ function makeWater() {
 
 /* ------------------------------------------------------------------ 主体 */
 
-export function garden(buildings = []) {
+export function garden(buildings = [], opts = {}) {
   const root = new THREE.Group();
   root.name = 'garden';
   const rnd = mulberry(0x1f2e3d4c);
@@ -686,8 +686,10 @@ export function garden(buildings = []) {
 
   const hardscape = [], canopyNo = [];
   const clearances=buildings.map(b=>b.clearance);
+  const entryRects = opts.entryRects || [ENTRY];
   const G = (key, r, hole) => {
-    let pieces=rectMinus(r,hole).flatMap(p=>rectMinus(p,ENTRY));
+    let pieces = rectMinus(r, hole);
+    for (const h of entryRects) pieces = pieces.flatMap(p => rectMinus(p, h));
     if(key==='slab'||key==='dark'||key==='mulch'){
       for(const exclusion of [...clearances,...hardscape])pieces=pieces.flatMap(p=>rectMinus(p,exclusion));
     }
@@ -813,7 +815,7 @@ export function garden(buildings = []) {
   wall(-HX + 0.15, -HZ, -HX + 0.15, HZ);
   wall(HX - 0.15, -HZ, HX - 0.15, -25);
   wall(HX - 0.15, 51, HX - 0.15, HZ);
-  hardscape.push(ENTRY);
+  hardscape.push(...entryRects);
 
   dressCourt(B,ball);
   hardscape.push([-24,23,-27,46]);

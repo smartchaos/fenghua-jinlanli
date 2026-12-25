@@ -128,6 +128,7 @@ export function createModelApp(canvas, { initialDay, onSelect, onHover }){
   createCanalLabel(canalGrp);
   const buildings = createBuildings(scene, B, roomsByB, community);
   buildings.ready.then(()=>{ needsRender = true; renderer.shadowMap.needsUpdate = true; });
+  community.ready.then(()=>{ needsRender = true; renderer.shadowMap.needsUpdate = true; });
   const interaction = createInteraction(canvas, scene, camera, controls, buildings.pickMeshes,
     { onSelect, onHover, onChange: ()=>{ needsRender = true; } });
 
