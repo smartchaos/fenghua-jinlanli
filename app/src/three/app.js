@@ -7,7 +7,8 @@ import { sunState, DEFAULT_HOUR, DEFAULT_SEASON } from './sunlight.js';
 import { createGround } from './ground.js';
 import { createCanal } from './canal.js';
 import { createRoadFurniture } from './roads.js';
-import { createVegetation, createCanalTrees, createWilds, createBoats, createCanalLabel, createWaterPlay, createGate } from './wilds.js';
+import { createCanalTrees, createWilds, createBoats, createCanalLabel } from './wilds.js';
+import { createCommunity } from './community.js';
 import { createBuildings } from './buildings.js';
 import { createInteraction } from './interaction.js';
 import { createCityscape } from './cityscape.js';
@@ -116,18 +117,17 @@ export function createModelApp(canvas, { initialDay, onSelect, onHover }){
   const skyDay = makeDaySkyDome(scene);
 
   /* 场景内容 */
-  const ground = createGround(scene, B, renderer);
+  createGround(scene, B, renderer);
   const { canalGrp } = createCanal(scene, renderer);
-  createVegetation(scene, ground.treeSpots);
+  const community = createCommunity(scene);
   createCanalTrees(canalGrp);
   createWilds(canalGrp);
   const cityscape = createCityscape(scene, renderer);
   createRoadFurniture(scene);   // 全路网路灯 + 信号灯(实例化)
   createBoats(canalGrp);
   createCanalLabel(canalGrp);
-  createWaterPlay(scene);
-  createGate(scene);
-  const buildings = createBuildings(scene, B, roomsByB);
+  const buildings = createBuildings(scene, B, roomsByB, community);
+  buildings.ready.then(()=>{ needsRender = true; renderer.shadowMap.needsUpdate = true; });
   const interaction = createInteraction(canvas, scene, camera, controls, buildings.pickMeshes,
     { onSelect, onHover, onChange: ()=>{ needsRender = true; } });
 
@@ -231,6 +231,7 @@ export function createModelApp(canvas, { initialDay, onSelect, onHover }){
     controls.update();
     if(needsRender || animating || !introDone || themeT !== themeTarget){
       if(!introDone) renderer.shadowMap.needsUpdate = true;
+      community.update(now * 0.001, sunInfo, themeT, camera.position);
       renderer.render(scene, camera);
       needsRender = false;
     }

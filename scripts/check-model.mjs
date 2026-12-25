@@ -12,6 +12,8 @@ for (const marker of [
   'spax-theme-v2',
   '风华锦澜里',
   '京 杭 大 运 河',
+  'b3d-community',
+  '鎏光锦门',
   '顾 扬 路',
   '朱 家 坝 路',
   '自动巡览',

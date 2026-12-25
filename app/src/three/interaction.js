@@ -36,11 +36,12 @@ export function createInteraction(canvas, scene, camera, controls, pickMeshes, c
 
   function focus(b){
     const h = heightOf(b);
+    const bx = b.sceneX ?? b.x, bz = b.sceneZ ?? b.z, by = b.sceneY ?? 0;
     const dir = camera.position.clone().sub(controls.target);
     dir.y = 0; dir.normalize();
     const dist = b.type === '洋房' ? 88 : 116;
-    const pos = new THREE.Vector3(b.x, Math.max(58, h*1.35), b.z).addScaledVector(dir, dist);
-    const target = new THREE.Vector3(b.x, b.type === '洋房' ? 8 : 14, b.z);
+    const pos = new THREE.Vector3(bx, by + Math.max(56, h*1.2), bz).addScaledVector(dir, dist);
+    const target = new THREE.Vector3(bx, by + (b.type === '洋房' ? 6 : 12), bz);
     camAnim = { t: 0, fromPos: camera.position.clone(), toPos: pos, fromT: controls.target.clone(), toT: target, dur: 0.45 };
   }
 
@@ -50,8 +51,9 @@ export function createInteraction(canvas, scene, camera, controls, pickMeshes, c
     const r = (b.type === '洋房' ? 30 : 27);
     ring.scale.set(r, r, 1);
     ring2.scale.set(r*1.5, r*1.5, 1);
-    ring.position.set(b.x, 0.85, b.z);
-    ring2.position.set(b.x, 0.84, b.z);
+    const bx = b.sceneX ?? b.x, bz = b.sceneZ ?? b.z, by = b.sceneY ?? 0;
+    ring.position.set(bx, by + 0.35, bz);
+    ring2.position.set(bx, by + 0.34, bz);
     ring.visible = true; ring2.visible = true;
     focus(b);
     callbacks.onChange && callbacks.onChange();

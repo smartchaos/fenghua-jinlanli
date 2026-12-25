@@ -4,6 +4,7 @@ import { mulberry32 } from './rng.js';
 import { WORLD_HALF } from './constants.js';
 import { regColor, flatMat, regFade, grainOverlay } from './theme.js';
 import { asphaltMaterial, roadSurfaceMaterial } from './roads.js';
+import { groundPlaneWithHole, communityHolePolygon } from './ground.js';
 import SURROUNDINGS from './surroundings.json';
 
 const CITY = {
@@ -438,8 +439,8 @@ function makeGreenMesh(){
     polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
   });
   regFade(mat, night, makeGreenTexture(true));
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(WORLD_HALF * 2, WORLD_HALF * 2), mat);
-  mesh.rotation.x = -Math.PI / 2;
+  const span = WORLD_HALF * 2;
+  const mesh = new THREE.Mesh(groundPlaneWithHole(span, span, communityHolePolygon(), span), mat);
   mesh.position.y = -0.30;
   mesh.name = 'city-green';
   mesh.renderOrder = 0;

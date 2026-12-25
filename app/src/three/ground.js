@@ -1,51 +1,90 @@
 import * as THREE from 'three';
-import { SITE_W, SITE_D, SITE_LIFT, WORLD_HALF } from './constants.js';
+import { WORLD_HALF } from './constants.js';
 import SURROUNDINGS from './surroundings.json';
-import { createSite, drawMeadow } from './siteTexture.js';
+import { drawMeadow } from './siteTexture.js';
 import { waterMat, regFade } from './theme.js';
+import { communityHolePolygon } from './community.js';
 
-/* 地面三层: 底层外围纹理(y=0) / 抬高平台顶的地块分片(y=SITE_LIFT) / 外围旷野草甸 + 电厂河水面 */
+export { communityHolePolygon };
+
+/* 在地面平面上按小区台地轮廓开洞（旋转与 UV 已烘焙进 geometry，可直接使用）。
+ * 台地内的园林/下沉庭院/门楼由 building_3d 环境模型绘制。 */
+export function groundPlaneWithHole(w, h, holePts, uvSpan){
+  const shape = new THREE.Shape([
+    new THREE.Vector2(-w / 2, h / 2), new THREE.Vector2(w / 2, h / 2),
+    new THREE.Vector2(w / 2, -h / 2), new THREE.Vector2(-w / 2, -h / 2),
+  ]);
+  const hole = new THREE.Path(holePts.map(([x, z]) => new THREE.Vector2(x, -z)));
+  shape.holes.push(hole);
+  const geo = new THREE.ShapeGeometry(shape);
+  geo.rotateX(-Math.PI / 2);
+  const pos = geo.attributes.position, uv = geo.attributes.uv;
+  for(let i = 0; i < pos.count; i++){
+    uv.setXY(i, pos.getX(i) / uvSpan + 0.5, 0.5 - pos.getZ(i) / uvSpan);
+  }
+  uv.needsUpdate = true;
+  return geo;
+}
+
+/* 原 site 底图移除后丢失的两条路名，改为路面贴花保留 */
+function makeRoadLabel(text, w, h){
+  const cv = document.createElement('canvas');
+  cv.width = 1024; cv.height = 192;
+  const g = cv.getContext('2d');
+  g.font = '600 118px "PingFang SC",sans-serif';
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillStyle = 'rgba(235,230,210,0.85)';
+  g.fillText(text, 512, 100);
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const geo = new THREE.PlaneGeometry(w, h);
+  geo.rotateX(-Math.PI / 2);
+  return new THREE.Mesh(geo, new THREE.MeshBasicMaterial({
+    map: tex, transparent: true, depthWrite: false,
+    polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+  }));
+}
+
+/* 地面: 台地外草甸(y=-0.04, 台地处开洞) + 外围旷野草甸 + 路名贴花 + 电厂河水面 */
 export function createGround(scene, buildings, renderer){
-  const maxAniso = renderer.capabilities.getMaxAnisotropy();
-
-  const siteNight = createSite(false, buildings, maxAniso);
-  const siteDay = createSite(true, buildings, maxAniso);
-  const siteMat = regFade(
-    new THREE.MeshStandardMaterial({ map: siteNight.tex, roughness: 0.96, metalness: 0.02 }),
-    siteNight.tex, siteDay.tex);
-  const site = new THREE.Mesh(new THREE.PlaneGeometry(SITE_W, SITE_D), siteMat);
-  site.rotation.x = -Math.PI/2;
-  site.position.y = -0.04;          // 压低底图, 与东路路面(0.06)/南路(0.16)拉开 ≥10cm
-  site.receiveShadow = true;
-  scene.add(site);
-
-  /* 平台顶地块分片(东侧门洞通道留在底层) */
-  const plotMeshes = siteNight.plots.map((p, i)=>{
-    const mat = regFade(
-      new THREE.MeshStandardMaterial({ map: p.tex, roughness: 0.96, metalness: 0.02 }),
-      p.tex, siteDay.plots[i].tex);
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(p.w, p.d), mat);
-    m.rotation.x = -Math.PI/2;
-    m.position.set(p.cx, SITE_LIFT + 0.10, p.cz);
-    m.receiveShadow = true;
-    scene.add(m);
-    return { mat };
-  });
+  const hole = communityHolePolygon();
 
   const outerNightTex = drawMeadow(false);
   const outerDayTex = drawMeadow(true);
+  const outerSize = WORLD_HALF * 2;
+
+  // site 用 Standard 材质保留台地外阴影接收，UV 与 outer 同尺度保证接缝连续
+  const siteMat = regFade(
+    new THREE.MeshStandardMaterial({ map: outerNightTex, roughness: 0.96, metalness: 0.02 }),
+    outerNightTex, outerDayTex);
+  const site = new THREE.Mesh(groundPlaneWithHole(240, 360, hole, outerSize), siteMat);
+  site.name = 'site-ground';
+  site.position.y = -0.04;
+  site.receiveShadow = true;
+  scene.add(site);
+
+  const meadowMat = regFade(new THREE.MeshBasicMaterial({ map: outerNightTex }), outerNightTex, outerDayTex);
   const outer = new THREE.Mesh(
-    new THREE.PlaneGeometry(WORLD_HALF * 2, WORLD_HALF * 2),
-    regFade(new THREE.MeshBasicMaterial({ map: outerNightTex }), outerNightTex, outerDayTex)
+    groundPlaneWithHole(outerSize, outerSize, hole, outerSize),
+    meadowMat
   );
   outer.name = 'meadow';
-  outer.rotation.x = -Math.PI/2;
   outer.position.y = -0.35;
   scene.add(outer);
 
+  const lblEast = makeRoadLabel('顾 扬 路', 22, 4.2);
+  lblEast.position.set(110, 0.14, 10);
+  lblEast.rotation.y = Math.PI / 2;
+  lblEast.renderOrder = 1;
+  scene.add(lblEast);
+
+  const lblSouth = makeRoadLabel('朱 家 坝 路', 24, 4.2);
+  lblSouth.position.set(-60, 0.22, 152);
+  lblSouth.renderOrder = 1;
+  scene.add(lblSouth);
+
   const riverMat = waterMat(0x0a2e44, 0x4e8099);
-  /* 电厂河按卫星折线: 西段沿小区北侧, 出顾扬路后向东南弯; 桥位(x 100..120)留洞避免叠层。
-   * 相邻段在接缝处本有重叠, 交错抬高 16cm 避免同高共面闪烁 */
+  /* 电厂河按卫星折线: 西段沿小区北侧, 出顾扬路后向东南弯; 桥位(x 100..120)留洞避免叠层。 */
   const riverGrp = new THREE.Group();
   SURROUNDINGS.waters.forEach((w, i)=>{
     const dx = w.x1 - w.x0, dz = w.z1 - w.z0, len = Math.hypot(dx, dz);
@@ -57,6 +96,5 @@ export function createGround(scene, buildings, renderer){
   });
   scene.add(riverGrp);
 
-  /* 日/夜贴图由 theme.js 的共享 dayMix 在着色器里交叉淡化，这里不再硬切 */
-  return { treeSpots: siteNight.treeSpots };
+  return { treeSpots: [] };
 }
