@@ -253,7 +253,7 @@
       <div class="m-item">
         <div class="n">02 / 归并</div>
         <h4>昵称中的房号即家庭</h4>
-        <p>识别「楼-室」与「楼-单元-室」两种写法，同一房号下的多个昵称合并为一户。纯数字昵称、名字与房号被空格拆分的条目均已合并；群成员列表显示备注/微信昵称，已对 <b id="mNick">–</b> 条缺失房号的成员用其群昵称补全。</p>
+        <p>以群昵称中的房号为准，识别「楼-室」与「楼-单元-室」两种写法，同一房号下的多个昵称合并为一户；群昵称含空格的拆分段已合并还原，群昵称留空的成员以微信昵称兜底展示。</p>
       </div>
       <div class="m-item">
         <div class="n">03 / 口径</div>
@@ -296,8 +296,7 @@
   set('hMembers', M.captured);
   set('capHomes', totalJoined); set('capTotal', M.totalHouseholds);
   set('kTotal', M.totalHouseholds);
-  set('mScreens', M.screens); set('mCaptured', M.captured); set('mGroup', M.groupSize);
-  set('mExtra', M.capturedExtra); set('mNick', M.nickCompleted); set('mTotal', M.totalHouseholds);
+  set('mCaptured', M.captured); set('mGroup', M.groupSize); set('mTotal', M.totalHouseholds);
 
   const hr = B.filter(b => b.type === '高层'), vl = B.filter(b => b.type !== '高层');
   const sumJ = a => a.reduce((s, b) => s + b.joined, 0);
